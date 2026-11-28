@@ -19,7 +19,7 @@
 - [x] Success criteria describe user-visible outcomes.
 - [x] Acceptance scenarios are defined for both stories.
 - [x] Edge cases cover partial cache, force, dry-run, spaces, and decoys.
-- [x] Scope is bounded to output-directory checksum resolution.
+- [x] Scope is bounded to output-directory checksum resolution and CVP role compatibility.
 - [x] Dependencies and assumptions are identified.
 
 ## Feature Readiness
@@ -33,3 +33,5 @@
 
 All 16 items pass review against issue #251 and the user's interview answers.
 No `.specify/extensions.yml` exists, so there are no configured extension hooks.
+Implementation review confirms FR-001 through FR-009; see
+[validation results](../quickstart.md) for the before/after regression evidence.

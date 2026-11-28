@@ -2,7 +2,7 @@
 
 **Feature Branch**: `fix/codex-251-checksum-output`
 **Created**: 2026-11-28
-**Status**: Accepted for implementation
+**Status**: Implemented and validated
 **Input**: Fix [issue #251](https://github.com/titom73/eos-downloader/issues/251).
 The user approved the scope during the grilling interview and confirmed resuming
 this existing specification and its dedicated branch.

@@ -18,24 +18,24 @@
 **Goal**: Verify newly downloaded packages in relative, absolute, and default output.
 **Independent Test**: Simulated transfer plus real hashing succeeds for both algorithms.
 
-- [ ] T004 [US1] Add failing fresh-download regressions for both algorithms and all path forms in tests/unit/logics/test_checksum_output.py (FR-001, FR-002, FR-006; SC-001).
-- [ ] T005 [US1] Record validated destinations in eos_downloader/logics/download.py, using data-model.md PackageChecksumPair.image_path and PackageChecksumPair.checksum_path; normalize the CVP md5 role to md5sum, retain DownloadDirectory.path and filename validation (FR-001, FR-002, FR-005, FR-008).
-- [ ] T006 [US1] Exercise the real manager through the CLI helper in tests/unit/cli/test_checksum_output.py for SHA-512 and MD5 and verify success/error behavior (FR-002, FR-006).
+- [x] T004 [US1] Add failing fresh-download regressions for both algorithms and all path forms in tests/unit/logics/test_checksum_output.py (FR-001, FR-002, FR-006; SC-001).
+- [x] T005 [US1] Record validated destinations in eos_downloader/logics/download.py, using data-model.md PackageChecksumPair.image_path and PackageChecksumPair.checksum_path; normalize the CVP md5 role to md5sum, retain DownloadDirectory.path and filename validation (FR-001, FR-002, FR-005, FR-008).
+- [x] T006 [US1] Exercise the real manager through the EOS/CVP commands and CLI helper in tests/unit/cli/test_checksum_output.py for SHA-512 and MD5 and verify success/error behavior (FR-002, FR-006).
 
 ## Phase 4: User Story 2 - Verify output-local cache (P1)
 
 **Goal**: Reuse cached files in the selected directory without weakening integrity.
 **Independent Test**: Full/partial cache uses only necessary transfers; corrupt output is rejected.
 
-- [ ] T007 [US2] Extend tests/unit/logics/test_checksum_output.py with full/partial cache and force cases for both algorithms and path forms (FR-003, FR-005, FR-006; SC-001, SC-002).
-- [ ] T008 [US2] Add corrupt-cache tests with valid working-directory decoys, assert no deletion/repair, and cover dry-run in tests/unit/logics/test_checksum_output.py (FR-004, FR-005; SC-003, SC-004).
-- [ ] T009 [US2] Document output-local checksum verification and explicit force retry in docs/faq.md (FR-007).
-- [ ] T012 [US2] Use real catalogue objects and cover CVP md5/md5sum names, retained successful pairs, and genuinely missing image/checksum files in tests/unit/logics/test_checksum_output.py (FR-008, FR-009; SC-001).
+- [x] T007 [US2] Extend tests/unit/logics/test_checksum_output.py with full/partial cache and force cases for both algorithms and path forms (FR-003, FR-005, FR-006; SC-001, SC-002).
+- [x] T008 [US2] Add corrupt-cache tests with valid working-directory decoys, assert no deletion/repair, and cover dry-run in tests/unit/logics/test_checksum_output.py (FR-004, FR-005; SC-003, SC-004).
+- [x] T009 [US2] Document output-local checksum verification and explicit force retry in docs/faq.md (FR-007).
+- [x] T012 [US2] Use real catalogue objects and cover CVP md5/md5sum names, retained successful pairs, and genuinely missing image/checksum files in tests/unit/logics/test_checksum_output.py (FR-008, FR-009; SC-001).
 
 ## Phase 5: Polish and Cross-Cutting Verification
 
-- [ ] T010 Run targeted regressions, make check, formatting, Python 3.14 compatibility, and strict docs build per specs/001-fix-checksum-output/quickstart.md; record results there (FR-005, FR-006).
-- [ ] T011 Self-review implementation against specs/001-fix-checksum-output/spec.md and publish a focused PR referencing #251 and the spec path.
+- [x] T010 Run targeted regressions, make check, formatting, Python 3.14 compatibility, and strict docs build per specs/001-fix-checksum-output/quickstart.md; record results there (FR-005, FR-006).
+- [x] T011 Self-review implementation against specs/001-fix-checksum-output/spec.md and prepare focused PR documentation referencing #251 and the spec path. Publication and CI status are tracked in GitHub.
 
 ## Dependencies and Execution Order
 
