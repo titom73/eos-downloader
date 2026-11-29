@@ -389,7 +389,8 @@ class SoftManager:
         object_arista : eos_downloader.logics.arista_xml_server.AristaXmlObjects
             Object containing EOS image and hash file URLs.
         file_path : str
-            Directory path where files should be downloaded.
+            Directory path where files should be downloaded. Image and checksum
+            destinations are recorded in ``self.file`` for later verification.
         progress : ProgressMode, optional
             Progress rendering mode: ``"auto"`` (default), ``"rich"``,
             ``"plain"`` or ``"none"``.
@@ -446,10 +447,8 @@ class SoftManager:
             logger.debug(f"Processing {file_type} from {url}")
             if file_type == "image":
                 filename = object_arista.filename
-                self.file["name"] = filename
             else:
                 filename = object_arista.hash_filename()
-                self.file[file_type] = filename
             if url is None:
                 logger.error(f"URL not found for {file_type}")
                 raise ValueError(f"URL not found for {file_type}")
@@ -458,6 +457,8 @@ class SoftManager:
                 raise ValueError(f"Filename not found for {file_type}")
 
             full_path = Path(file_path) / filename
+            file_key = {"image": "name", "md5": "md5sum"}.get(file_type, file_type)
+            self.file[file_key] = str(full_path)
             file_was_cached = full_path.exists() and not self.force_download
 
             if self.dry_run:

@@ -32,15 +32,26 @@ Cached files are stored in the directory specified by the `--output` option (def
 
 ### How can I verify cached files are valid?
 
-Currently, file caching uses simple existence checks. For production use, you can:
+Cache lookup uses file existence to decide whether a download is needed. After
+downloading or reusing cached files, `ardl get eos` verifies the SHA-512 checksum
+and `ardl get cvp` verifies the MD5 checksum. Both the package and checksum are
+read from the directory selected by `--output`, including relative paths,
+absolute paths, and the default current directory.
 
-1. Use the built-in checksum validation after download:
 ```bash
-ardl get eos --version 4.29.4M
-# Tool automatically validates md5/sha512 if available
+# Download or reuse the package and checksum, then verify them in eos/4.36/
+ardl get eos --version 4.36.2F --format cEOS --output eos/4.36/
 ```
 
-2. Use `--force` to ensure a fresh download when integrity is critical.
+A checksum mismatch stops the command with an error. Cached files are kept and
+are not automatically downloaded again. To deliberately retry with fresh files,
+repeat the same command with `--force`:
+
+```bash
+ardl get eos --version 4.36.2F --format cEOS --output eos/4.36/ --force
+```
+
+Dry-run mode skips checksum verification and does not require downloaded files.
 
 ### Does dry-run mode respect the cache?
 
