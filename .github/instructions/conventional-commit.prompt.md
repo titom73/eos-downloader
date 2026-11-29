@@ -31,7 +31,7 @@ git commit -m "type(scope): description"
 ```xml
 <commit-message>
 	<type>feat|fix|cut|doc|ci|bump|build|test|refactor|revert|make|chore</type>
-	<scope>eos_downloader|eos_downloader.cli|deps|(optional)</scope>
+	<scope>eos_downloader|eos_downloader.cli|skills|deps|(optional)</scope>
 	<description>A short, imperative summary of the change</description>
 	<body>(optional: more detailed explanation)</body>
 	<footer>(optional: e.g. BREAKING CHANGE: details, or issue references)</footer>
@@ -63,6 +63,7 @@ git commit -m "type(scope): description"
 <commit-scopes>
 	<scope name="eos_downloader">Core package changes</scope>
 	<scope name="eos_downloader.cli">CLI-specific changes</scope>
+	<scope name="skills">Installable Agent Skills</scope>
 	<scope name="deps">Dependency updates (used by Dependabot with build type)</scope>
 	<scope name="(none)">Scope is optional and can be omitted for broad changes</scope>
 </commit-scopes>
@@ -75,6 +76,7 @@ git commit -m "type(scope): description"
 	<example>feat(eos_downloader): add ability to parse arrays</example>
 	<example>fix(eos_downloader.cli): correct button alignment in CLI output</example>
 	<example>doc: update README with usage instructions</example>
+	<example>doc(skills): add image download recipes</example>
 	<example>refactor(eos_downloader): improve performance of data processing</example>
 	<example>bump: update dependencies to latest versions</example>
 	<example>build(deps): bump pytest from 7.4.0 to 7.4.3</example>
@@ -90,7 +92,7 @@ git commit -m "type(scope): description"
 ```xml
 <validation>
 	<type>Must be one of: feat, fix, cut, doc, ci, bump, build, test, refactor, revert, make, chore</type>
-	<scope>Recommended scopes: eos_downloader, eos_downloader.cli, deps (optional but encouraged)</scope>
+	<scope>Recommended scopes: eos_downloader, eos_downloader.cli, skills, deps (optional but encouraged)</scope>
 	<description>Required. Use the imperative mood (e.g., "add", not "added")</description>
 	<body>Optional. Use for additional context</body>
 	<footer>Use for breaking changes or issue references</footer>
@@ -106,7 +108,7 @@ git commit -m "type(scope): description"
 	<principle>Pull Request titles MUST follow Conventional Commits specification</principle>
 	<principle>PR titles are validated by .github/workflows/pr-triage.yml</principle>
 	<allowed-types>feat, fix, cut, doc, ci, bump, build, test, refactor, revert, make, chore</allowed-types>
-	<allowed-scopes>eos_downloader, eos_downloader.cli, deps (optional)</allowed-scopes>
+	<allowed-scopes>eos_downloader, eos_downloader.cli, skills, deps (optional)</allowed-scopes>
 
 	<single-commit-rule>
 		<condition>When PR contains only ONE commit</condition>

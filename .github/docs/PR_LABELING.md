@@ -32,6 +32,7 @@ These labels indicate the **scope** or module affected:
 |-------|-------------|-----------------|
 | `scope:eos_downloader` | Core package changes | `feat(eos_downloader): add new parser` |
 | `scope:eos_downloader.cli` | CLI-specific changes | `fix(eos_downloader.cli): improve output` |
+| `scope:skills` | Installable Agent Skills | `doc(skills): add image download recipes` |
 
 ## How It Works
 
@@ -57,6 +58,7 @@ Follow the [Conventional Commits](https://www.conventionalcommits.org/) specific
 Examples:
 feat(eos_downloader): add cache support for downloads
 fix(eos_downloader.cli): correct output formatting
+doc(skills): add image download recipes
 doc: update README with new examples
 ```
 
