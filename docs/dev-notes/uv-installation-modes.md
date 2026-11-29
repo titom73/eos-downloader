@@ -78,7 +78,7 @@ uv sync --extra dev
 - Linting tools (flake8, pylint, pylint-pydantic)
 - Type checking (mypy, types-*)
 - Code formatting (black, isort)
-- Build tools (tox, bumpver)
+- Build tools (tox, Commitizen)
 - Pre-commit hooks
 
 **Use case**:

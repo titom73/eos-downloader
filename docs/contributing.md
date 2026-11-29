@@ -512,6 +512,14 @@ git push origin feat/<change-name>   # (fork: git push origin feat/<change-name>
    - Testing performed
    - Breaking changes (if any)
 
+### Release notes
+
+Use a Conventional Commit PR title. Describe user-facing changes in the **Release
+note** section in English. For internal changes, explain the omission in **No
+release note**. A breaking change needs a marker and **Migration guidance**.
+Keep the PR title and body in the default squash message. Maintainers review the
+generated changelog in the release PR before merging it.
+
 ### 5. PR Review Process
 
 - Automated checks will run (tests, linting, type checking)
