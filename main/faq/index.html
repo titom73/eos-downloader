@@ -1980,18 +1980,20 @@ ardl<span class="w"> </span>get<span class="w"> </span>eos<span class="w"> </spa
 <h4 id="where-are-cached-files-stored">Where are cached files stored?<a class="headerlink" href="#where-are-cached-files-stored" title="Permanent link">¶</a></h4>
 <p>Cached files are stored in the directory specified by the <code>--output</code> option (default: current directory). The cache is <strong>per-directory</strong>, so using different output directories creates separate caches.</p>
 <h4 id="how-can-i-verify-cached-files-are-valid">How can I verify cached files are valid?<a class="headerlink" href="#how-can-i-verify-cached-files-are-valid" title="Permanent link">¶</a></h4>
-<p>Currently, file caching uses simple existence checks. For production use, you can:</p>
-<ol>
-<li>
-<p>Use the built-in checksum validation after download:
-</p><div class="highlight"><pre><span></span><code>ardl<span class="w"> </span>get<span class="w"> </span>eos<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span>.29.4M
-<span class="c1"># Tool automatically validates md5/sha512 if available</span>
-</code></pre></div><p></p>
-</li>
-<li>
-<p>Use <code>--force</code> to ensure a fresh download when integrity is critical.</p>
-</li>
-</ol>
+<p>Cache lookup uses file existence to decide whether a download is needed. After
+downloading or reusing cached files, <code>ardl get eos</code> verifies the SHA-512 checksum
+and <code>ardl get cvp</code> verifies the MD5 checksum. Both the package and checksum are
+read from the directory selected by <code>--output</code>, including relative paths,
+absolute paths, and the default current directory.</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Download or reuse the package and checksum, then verify them in eos/4.36/</span>
+ardl<span class="w"> </span>get<span class="w"> </span>eos<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span>.36.2F<span class="w"> </span>--format<span class="w"> </span>cEOS<span class="w"> </span>--output<span class="w"> </span>eos/4.36/
+</code></pre></div>
+<p>A checksum mismatch stops the command with an error. Cached files are kept and
+are not automatically downloaded again. To deliberately retry with fresh files,
+repeat the same command with <code>--force</code>:</p>
+<div class="highlight"><pre><span></span><code>ardl<span class="w"> </span>get<span class="w"> </span>eos<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span>.36.2F<span class="w"> </span>--format<span class="w"> </span>cEOS<span class="w"> </span>--output<span class="w"> </span>eos/4.36/<span class="w"> </span>--force
+</code></pre></div>
+<p>Dry-run mode skips checksum verification and does not require downloaded files.</p>
 <h4 id="does-dry-run-mode-respect-the-cache">Does dry-run mode respect the cache?<a class="headerlink" href="#does-dry-run-mode-respect-the-cache" title="Permanent link">¶</a></h4>
 <p>Yes! When using <code>--dry-run</code>, the tool will report whether it would use cached files or perform actual downloads:</p>
 <div class="highlight"><pre><span></span><code>ardl<span class="w"> </span>get<span class="w"> </span>eos<span class="w"> </span>--version<span class="w"> </span><span class="m">4</span>.29.4M<span class="w"> </span>--dry-run
@@ -2122,7 +2124,7 @@ $<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </sp
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"></path></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 4, 2025 18:56:15 UTC">November 4, 2025</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 29, 2026 10:44:26 UTC">November 29, 2026</span>
   </span>
 
     
