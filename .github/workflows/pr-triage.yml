@@ -53,6 +53,7 @@ jobs:
           scopes: |
             eos_downloader
             eos_downloader.cli
+            skills
             requirements
             actions
             deps
