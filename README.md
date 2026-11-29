@@ -78,6 +78,34 @@ ardl get eos --interactive
 
 This makes repeated runs **instant** and saves bandwidth! 🚀
 
+## Agent skill
+
+An optional [eos-downloader skill](skills/eos-downloader/SKILL.md) provides basic
+`ardl` recipes for EOS/cEOS downloads, local Docker imports and containerlab image
+preparation. It requires the CLI to be installed and Arista access configured.
+The skill uses the [Agent Skills format](https://agentskills.io/specification)
+for Codex, Claude Code and other compatible assistants.
+
+Install it from the repository for Codex and Claude Code with the
+[Skills CLI](https://github.com/vercel-labs/skills):
+
+```bash
+npx skills add https://github.com/titom73/eos-downloader \
+  --skill eos-downloader --agent codex --agent claude-code
+```
+
+The remote command requires the skill to be present on the repository's default
+branch. To use a local checkout, including unpublished changes:
+
+```bash
+npx skills add ./skills/eos-downloader --agent codex --agent claude-code
+```
+
+Omit the `--agent` options to choose other supported assistants. Add `--global`
+to install across projects. Alternatively, copy the `skills/eos-downloader`
+folder into your assistant's skills directory. Installation is optional; the CLI
+works independently.
+
 ## Contributing
 
 A contributing guide is available in [docs folder](./docs/contributing.md)

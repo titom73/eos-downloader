@@ -57,6 +57,13 @@ ardl get eos --clab topology.clab.yml --format cEOS
 ardl get eos --interactive
 ```
 
+## Agent skill
+
+An optional [eos-downloader skill](https://github.com/titom73/eos-downloader/tree/main/skills/eos-downloader)
+provides basic `ardl` recipes for EOS/cEOS downloads, local Docker imports and
+containerlab image preparation. It uses the Agent Skills format for Codex,
+Claude Code and other compatible assistants. See the [installation instructions](https://github.com/titom73/eos-downloader#agent-skill).
+
 ## Author
 
 From an original idea of [@Mark Rayson](https://github.com/Sparky-python) in [arista-netdevops-community/eos-scripts](https://github.com/arista-netdevops-community/eos-scripts)
