@@ -1,178 +1,325 @@
----
-name: "Tag & Release management"
+name: Publish stable release
+
 on:
   push:
-    tags:
-    - 'v*.*.*'
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact reviewed squash commit on main
+        type: string
+        required: true
+      tag:
+        description: Stable tag, if already created
+        type: string
+      original_run_id:
+        description: Release workflow run that retained the original build
+        type: string
 
-# Default permissions for all jobs (least privilege)
 permissions:
   contents: read
 
+concurrency:
+  group: release-publish
+  queue: max
+
 jobs:
+  gate:
+    name: Verify release approval
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      actions: read
+    outputs:
+      tag: ${{ steps.candidate.outputs.tag }}
+      sha: ${{ steps.candidate.outputs.sha }}
+      bundle_run: ${{ steps.bundle.outputs.run }}
+      reuse: ${{ steps.bundle.outputs.reuse }}
+      notes: ${{ steps.notes.outputs.name }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/release-uv
+      - name: Validate approved source
+        id: candidate
+        env:
+          EVENT: ${{ github.event_name }}
+          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          args=("$SOURCE_SHA")
+          if [[ "$EVENT" == workflow_dispatch ]]; then args+=(--recovery --tag "$REQUESTED_TAG"); fi
+          uv run --locked --extra dev python .github/scripts/release.py gate "${args[@]}"
+      - name: Resolve retained bundle
+        id: bundle
+        if: steps.candidate.outputs.tag != ''
+        env:
+          SOURCE_SHA: ${{ steps.candidate.outputs.sha }}
+          TAG: ${{ steps.candidate.outputs.tag }}
+          ORIGINAL_RUN: ${{ inputs.original_run_id }}
+        run: |
+          origin_run=$ORIGINAL_RUN
+          if [[ -z "$origin_run" && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            origin_run=$(gh api "repos/{owner}/{repo}/actions/workflows/release.yml/runs?event=push&head_sha=$SOURCE_SHA" \
+              --jq '.workflow_runs[0].id // empty')
+          fi
+          origin_run="${origin_run:-$GITHUB_RUN_ID}"
+          if [[ ! "$origin_run" =~ ^[0-9]+$ ]]; then exit 1; fi
+          count=$(gh api "repos/{owner}/{repo}/actions/runs/$origin_run/artifacts?name=release-$SOURCE_SHA" \
+            --jq '[.artifacts[] | select(.expired == false)] | length')
+          if [[ "$count" == 1 ]]; then
+            echo "run=$origin_run" >> "$GITHUB_OUTPUT"
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$count" != 0 || -n "$ORIGINAL_RUN" ]] || git show-ref --verify --quiet "refs/tags/$TAG"; then
+            echo "::error::No unique retained bundle. Use the original run ID or prepare a higher replacement."
+            exit 1
+          else
+            echo "run=$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+            echo "reuse=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Name the approved notes artifact
+        id: notes
+        if: steps.candidate.outputs.tag != ''
+        run: echo "name=approved-notes-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: steps.candidate.outputs.tag != ''
+        with:
+          name: ${{ steps.notes.outputs.name }}
+          path: release-notes.md
+          if-no-files-found: error
+
+  build:
+    needs: gate
+    if: needs.gate.outputs.tag != '' && needs.gate.outputs.reuse == 'false'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.gate.outputs.tag }}
+      SOURCE_SHA: ${{ needs.gate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/release-uv
+      - run: uv sync --locked --extra dev --extra doc
+      - name: Check the merged code and build Python and documentation
+        run: |
+          make check
+          mkdir bundle
+          uv build --out-dir bundle/python
+          uv run --locked --extra doc mkdocs build --strict
+          tar -C site -cf bundle/site.tar .
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - name: Build and validate both OCI variants
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+          python_version=$(jq -r .default_version .github/python-versions.json)
+          common=(--build-arg "PYTHON_VER=$python_version" --platform "linux/amd64,linux/arm64" --provenance=false --sbom=false
+            --label "org.opencontainers.image.version=$TAG"
+            --label "org.opencontainers.image.revision=$SOURCE_SHA")
+          docker buildx build "${common[@]}" -f Dockerfile --output type=oci,dest=bundle/standard.tar .
+          docker buildx build "${common[@]}" -f Dockerfile.docker --output type=oci,dest=bundle/dind.tar .
+          python .github/scripts/release_artifacts.py create "$TAG" "$SOURCE_SHA"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ needs.gate.outputs.sha }}
+          path: bundle/
+          compression-level: 0
+          retention-days: 90
+          if-no-files-found: error
+
+  draft:
+    needs: [gate, build]
+    if: always() && needs.gate.result == 'success' && needs.gate.outputs.tag != '' && (needs.build.result == 'success' || (needs.build.result == 'skipped' && needs.gate.outputs.reuse == 'true'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.gate.outputs.tag }}
+      SOURCE_SHA: ${{ needs.gate.outputs.sha }}
+      BUNDLE_RUN: ${{ needs.gate.outputs.bundle_run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-${{ needs.gate.outputs.sha }}
+          run-id: ${{ needs.gate.outputs.bundle_run }}
+          github-token: ${{ github.token }}
+          path: bundle
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.gate.outputs.notes }}
+      - name: Verify bundle, reserve tag and stage GitHub Release
+        run: |
+          python3 .github/scripts/release_artifacts.py verify "$TAG" "$SOURCE_SHA" "$BUNDLE_RUN"
+          python3 .github/scripts/release_artifacts.py stage "$TAG" "$SOURCE_SHA"
+
   pypi:
-    name: Publish Python 🐍 distribution 📦 to PyPI
+    needs: [gate, draft]
     runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/p/eos-downloader
+    environment: pypi
     permissions:
       contents: read
-      id-token: write # Required for OIDC authentication with PyPI
-      attestations: write # Required for build attestations
+      actions: read
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_PYPI_INDEX: ${{ vars.RELEASE_PYPI_INDEX }}
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v7
-
-    - name: Load UV version
-      id: versions
-      run: |
-        UV_VERSION=$(cat .github/python-versions.json | jq -r '.uv_version')
-        echo "uv-version=$UV_VERSION" >> $GITHUB_OUTPUT
-        echo "Using UV version: $UV_VERSION"
-
-    - name: Install UV
-      uses: astral-sh/setup-uv@v7
-      with:
-        version: ${{ steps.versions.outputs.uv-version }}
-        enable-cache: true
-
-    - name: Build package
-      run: |
-        uv build
-
-    - name: Validate version matches tag
-      run: |
-        TAG_VERSION="${GITHUB_REF_NAME#v}"
-        PKG_VERSION=$(python3 -c "
-        try:
-            import tomllib
-        except ImportError:
-            import tomli as tomllib
-        with open('pyproject.toml', 'rb') as f:
-            data = tomllib.load(f)
-        v = data['project']['version']
-        print(v.lstrip('v'))
-        ")
-        echo "Tag version: $TAG_VERSION"
-        echo "Package version: $PKG_VERSION"
-        if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
-          echo "::error::Version mismatch! Tag=$TAG_VERSION but pyproject.toml=$PKG_VERSION"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-${{ needs.gate.outputs.sha }}
+          run-id: ${{ needs.gate.outputs.bundle_run }}
+          github-token: ${{ github.token }}
+          path: bundle
+      - id: state
+        name: Compare existing distribution hashes
+        run: python3 .github/scripts/release_artifacts.py pypi
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        if: steps.state.outputs.upload == 'true'
+        with:
+          packages-dir: pypi-upload
+          repository-url: ${{ vars.RELEASE_PYPI_UPLOAD_URL || 'https://upload.pypi.org/legacy/' }}
+      - name: Verify PyPI publication
+        run: |
+          for attempt in {1..6}; do
+            if python3 .github/scripts/release_artifacts.py pypi --verify; then
+              exit 0
+            fi
+            sleep "$((attempt * 5))"
+          done
           exit 1
-        fi
 
-    - name: Publish distribution 📦 to PyPI
-      uses: pypa/gh-action-pypi-publish@release/v1
-      with:
-        attestations: true
-
-  docker:
-    name: Docker Image Build
+  images:
+    needs: [gate, pypi]
     runs-on: ubuntu-latest
-    needs: [ pypi ]
     permissions:
       contents: read
-      packages: write # Required to push to GitHub Container Registry (ghcr.io)
+      packages: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DOCKER_IMAGE: ${{ secrets.DOCKER_IMAGE }}
     steps:
-    - name: Checkout
-      uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-${{ needs.gate.outputs.sha }}
+          run-id: ${{ needs.gate.outputs.bundle_run }}
+          github-token: ${{ github.token }}
+          path: bundle
+      - run: sudo apt-get update && sudo apt-get install -y skopeo
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ github.token }}
+      - run: python3 .github/scripts/release_artifacts.py images
 
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4
-
-    - name: Docker meta for TAG
-      id: meta
-      uses: docker/metadata-action@v6
-      with:
-        images: |
-          ${{ secrets.DOCKER_IMAGE }}
-          ghcr.io/${{ secrets.DOCKER_IMAGE }}
-        tags: |
-          type=semver,pattern={{raw}}
-          type=raw,value=latest
-
-    - name: Login to DockerHub
-      uses: docker/login-action@v4
-      with:
-        username: ${{ secrets.DOCKERHUB_USERNAME }}
-        password: ${{ secrets.DOCKER_PASSWORD }}
-
-    - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4
-      with:
-        registry: ghcr.io
-        username: ${{ github.repository_owner }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Build and push
-      uses: docker/build-push-action@v7
-      with:
-        context: .
-        file: Dockerfile
-        platforms: linux/amd64,linux/arm64
-        push: true
-        tags: ${{ steps.meta.outputs.tags }}
-        labels: ${{ steps.meta.outputs.labels }}
-
-  docker_in_docker:
-    name: Docker Image Build with Docker support
-    runs-on: ubuntu-latest
-    needs: [ docker ]
+  docs:
+    needs: [gate, images]
     permissions:
-      contents: read
-      packages: write # Required to push to GitHub Container Registry (ghcr.io)
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v7
+      contents: write
+      actions: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/documentation.yml
+    with:
+      version: ${{ needs.gate.outputs.tag }}
+      source_sha: ${{ needs.gate.outputs.sha }}
+      bundle_run: ${{ needs.gate.outputs.bundle_run }}
 
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4
-
-    - name: Docker meta for TAG
-      id: meta
-      uses: docker/metadata-action@v6
-      with:
-        images: |
-          ${{ secrets.DOCKER_IMAGE }}
-          ghcr.io/${{ secrets.DOCKER_IMAGE }}
-        tags: |
-          type=semver,pattern={{raw}}-dind
-          type=raw,value=latest-dind
-
-    - name: Login to DockerHub
-      uses: docker/login-action@v4
-      with:
-        username: ${{ secrets.DOCKERHUB_USERNAME }}
-        password: ${{ secrets.DOCKER_PASSWORD }}
-
-    - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4
-      with:
-        registry: ghcr.io
-        username: ${{ github.repository_owner }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Build and push
-      uses: docker/build-push-action@v7
-      with:
-        context: .
-        platforms: linux/amd64,linux/arm64
-        file: Dockerfile.docker
-        push: true
-        tags: ${{ steps.meta.outputs.tags }}
-        labels: ${{ steps.meta.outputs.labels }}
-
-  # Documentation deployment is now handled by the documentation.yml workflow
-  # which is triggered automatically on tag push
-  trigger-docs-deployment:
-    name: "Trigger documentation deployment"
+  finalize:
+    needs: [gate, docs]
     runs-on: ubuntu-latest
-    needs: [ docker_in_docker ]
     permissions:
-      contents: read
+      contents: write
+      packages: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DOCKER_IMAGE: ${{ secrets.DOCKER_IMAGE }}
+      TAG: ${{ needs.gate.outputs.tag }}
+      SOURCE_SHA: ${{ needs.gate.outputs.sha }}
     steps:
-    - name: Documentation deployment info
-      run: |
-        echo "📚 Documentation deployment will be handled by the documentation.yml workflow"
-        echo "🏷️  Tag: ${{ github.ref_name }}"
-        echo "🔗 The documentation will be deployed automatically as version ${{ github.ref_name }} with alias 'stable'"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-${{ needs.gate.outputs.sha }}
+          run-id: ${{ needs.gate.outputs.bundle_run }}
+          github-token: ${{ github.token }}
+          path: bundle
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.gate.outputs.notes }}
+      - run: sudo apt-get update && sudo apt-get install -y skopeo
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ github.token }}
+      - name: Promote image aliases and publish GitHub Release
+        run: |
+          python3 .github/scripts/release_artifacts.py images --promote
+          python3 .github/scripts/release_artifacts.py stage "$TAG" "$SOURCE_SHA" --finalize
+
+  summary:
+    if: always() && (needs.gate.outputs.tag != '' || needs.gate.result == 'failure')
+    needs: [gate, build, draft, pypi, images, docs, finalize]
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      TAG: ${{ needs.gate.outputs.tag }}
+      BUNDLE_RUN: ${{ needs.gate.outputs.bundle_run }}
+      RESULTS: ${{ toJSON(needs) }}
+    steps:
+      - run: |
+          {
+            echo "## Release ${TAG:-validation}"
+            echo
+            echo "Original bundle run: ${BUNDLE_RUN:-not yet built}"
+            echo
+            jq -r 'to_entries[] | "- \(.key): \(.value.result)"' <<< "$RESULTS"
+            echo
+            echo "For incomplete releases, inspect the failed stage before retrying. A version conflict requires a reviewed replacement."
+          } >> "$GITHUB_STEP_SUMMARY"
