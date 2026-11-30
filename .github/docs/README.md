@@ -31,7 +31,7 @@ The repository uses several GitHub Actions workflows located in `.github/workflo
 The repository uses an automatic labeling system for PRs:
 
 - **`kind:<type>`** - Type of change (feat, fix, doc, etc.)
-- **`scope:<scope>`** - Affected component (eos_downloader, eos_downloader.cli)
+- **`scope:<scope>`** - Affected component (eos_downloader, eos_downloader.cli, release)
 - **`rn: <type>`** - Release notes categorization (added post-merge)
 
 See [PR Labeling System](./PR_LABELING.md) for details.
