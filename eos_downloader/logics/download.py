@@ -688,25 +688,34 @@ class SoftManager:
             )
             self.download_file(url, file_path, filename, progress=progress)
 
-        # Convert to QCOW2 format
+        # Install the downloaded image as the EVE-NG boot disk.
         if eos_filename is None:
-            raise ValueError("EOS filename not found for QCOW2 conversion")
-        vmdk_path = os.path.join(file_path, eos_filename)
+            raise ValueError("EOS filename not found for EVE-NG provisioning")
+        source_path = os.path.join(file_path, eos_filename)
         qcow2_path = os.path.join(file_path, "hda.qcow2")
+        is_qcow2 = Path(source_path).suffix.lower() == ".qcow2"
 
-        if not self.dry_run:
-            qemu_img_path = shutil.which("qemu-img")
-            if not qemu_img_path:
-                raise FileNotFoundError("qemu-img binary not found in PATH")
-            convert_vmdk_to_qcow2(
-                qemu_img_path=qemu_img_path,
-                vmdk_path=vmdk_path,
-                qcow2_path=qcow2_path,
-            )
+        if is_qcow2:
+            if not self.dry_run:
+                shutil.copy2(source_path, qcow2_path)
+            else:
+                logger.info(
+                    f"[DRY-RUN] Would copy QCOW2 image: {source_path} to {qcow2_path}"
+                )
         else:
-            logger.info(
-                f"{'[DRY-RUN] Would convert' if self.dry_run else 'Converting'} VMDK to QCOW2 format: {vmdk_path} to {qcow2_path} "
-            )
+            if not self.dry_run:
+                qemu_img_path = shutil.which("qemu-img")
+                if not qemu_img_path:
+                    raise FileNotFoundError("qemu-img binary not found in PATH")
+                convert_vmdk_to_qcow2(
+                    qemu_img_path=qemu_img_path,
+                    vmdk_path=source_path,
+                    qcow2_path=qcow2_path,
+                )
+            else:
+                logger.info(
+                    f"[DRY-RUN] Would convert VMDK to QCOW2 format: {source_path} to {qcow2_path}"
+                )
 
         logger.info("Applying unl_wrapper to fix permissions")
         if not self.dry_run:

@@ -789,6 +789,238 @@ class TestImportDockerCalledProcessError:
 class TestProvisionEveEdgeCases:
     """Test suite for provision_eve method edge cases."""
 
+    def test_provision_eve_qcow2_copies_image_without_converter(
+        self, monkeypatch, tmp_path
+    ):
+        """QCOW2 images are copied to the EVE-NG boot disk and retained."""
+        source_contents = b"qcow2 disk contents"
+        vm_directory = tmp_path / "veos-4.29.3M"
+        source_path = vm_directory / "vEOS-lab-4.29.3M.qcow2"
+        boot_disk_path = vm_directory / "hda.qcow2"
+        monkeypatch.setattr(
+            "eos_downloader.defaults.EVE_QEMU_FOLDER_PATH", str(tmp_path)
+        )
+
+        def download_image(url, file_path, filename, **kwargs):
+            downloaded_path = Path(file_path) / filename
+            downloaded_path.write_bytes(source_contents)
+            return str(downloaded_path)
+
+        manager = SoftManager()
+        monkeypatch.setattr(manager, "download_file", download_image)
+        mock_which = Mock()
+        monkeypatch.setattr("eos_downloader.logics.download.shutil.which", mock_which)
+
+        def verify_permissions_after_copy(wrapper_path):
+            assert boot_disk_path.read_bytes() == source_contents
+            return True
+
+        mock_permissions = Mock(side_effect=verify_permissions_after_copy)
+        monkeypatch.setattr(
+            "eos_downloader.logics.download.fix_eve_permissions", mock_permissions
+        )
+
+        mock_eos = Mock()
+        mock_eos.version = "4.29.3M"
+        mock_eos.filename = source_path.name
+        mock_eos.urls = {"image": "http://test.com/vEOS-lab-4.29.3M.qcow2"}
+
+        manager.provision_eve(mock_eos)
+
+        assert source_path.read_bytes() == source_contents
+        assert boot_disk_path.read_bytes() == source_contents
+        mock_which.assert_not_called()
+        mock_permissions.assert_called_once()
+
+    def test_provision_eve_qcow2_dry_run_skips_copy_and_converter(
+        self, monkeypatch, tmp_path
+    ):
+        """Dry-run reports the QCOW2 copy without touching the image."""
+        monkeypatch.setattr(
+            "eos_downloader.defaults.EVE_QEMU_FOLDER_PATH", str(tmp_path)
+        )
+        manager = SoftManager(dry_run=True)
+        mock_download = Mock()
+        monkeypatch.setattr(manager, "download_file", mock_download)
+        mock_which = Mock()
+        mock_copy = Mock()
+        mock_permissions = Mock()
+        mock_info = Mock()
+        monkeypatch.setattr("eos_downloader.logics.download.shutil.which", mock_which)
+        monkeypatch.setattr("eos_downloader.logics.download.shutil.copy2", mock_copy)
+        monkeypatch.setattr(
+            "eos_downloader.logics.download.fix_eve_permissions", mock_permissions
+        )
+        monkeypatch.setattr("eos_downloader.logics.download.logger.info", mock_info)
+
+        mock_eos = Mock()
+        mock_eos.version = "4.29.3M"
+        mock_eos.filename = "vEOS-lab-4.29.3M.qcow2"
+        mock_eos.urls = {"image": "http://test.com/vEOS-lab-4.29.3M.qcow2"}
+
+        manager.provision_eve(mock_eos)
+
+        mock_download.assert_called_once()
+        mock_copy.assert_not_called()
+        mock_which.assert_not_called()
+        mock_permissions.assert_not_called()
+        assert not (tmp_path / "veos-4.29.3M" / "hda.qcow2").exists()
+        assert any(
+            "[DRY-RUN] Would copy QCOW2" in str(call.args[0])
+            for call in mock_info.call_args_list
+        )
+
+    def test_provision_eve_qcow2_copy_failure_skips_permission_repair(
+        self, monkeypatch, tmp_path
+    ):
+        """A failed QCOW2 copy propagates and prevents permission repair."""
+        monkeypatch.setattr(
+            "eos_downloader.defaults.EVE_QEMU_FOLDER_PATH", str(tmp_path)
+        )
+        manager = SoftManager()
+        monkeypatch.setattr(manager, "download_file", Mock())
+        mock_which = Mock()
+        mock_copy = Mock(side_effect=OSError("disk full"))
+        mock_permissions = Mock()
+        monkeypatch.setattr("eos_downloader.logics.download.shutil.which", mock_which)
+        monkeypatch.setattr("eos_downloader.logics.download.shutil.copy2", mock_copy)
+        monkeypatch.setattr(
+            "eos_downloader.logics.download.fix_eve_permissions", mock_permissions
+        )
+
+        mock_eos = Mock()
+        mock_eos.version = "4.29.3M"
+        mock_eos.filename = "vEOS-lab-4.29.3M.qcow2"
+        mock_eos.urls = {"image": "http://test.com/vEOS-lab-4.29.3M.qcow2"}
+
+        with pytest.raises(OSError, match="disk full"):
+            manager.provision_eve(mock_eos)
+
+        mock_copy.assert_called_once()
+        mock_which.assert_not_called()
+        mock_permissions.assert_not_called()
+
+    def test_provision_eve_qcow2_with_noztp_copies_transformed_filename(
+        self, monkeypatch, tmp_path
+    ):
+        """The noztp filename variant keeps the direct-copy QCOW2 behavior."""
+        source_contents = b"qcow2 noztp contents"
+        vm_directory = tmp_path / "veos-4.29.3M"
+        boot_disk_path = vm_directory / "hda.qcow2"
+        monkeypatch.setattr(
+            "eos_downloader.defaults.EVE_QEMU_FOLDER_PATH", str(tmp_path)
+        )
+
+        def download_image(url, file_path, filename, **kwargs):
+            downloaded_path = Path(file_path) / filename
+            downloaded_path.write_bytes(source_contents)
+            return str(downloaded_path)
+
+        manager = SoftManager()
+        mock_download = Mock(side_effect=download_image)
+        monkeypatch.setattr(manager, "download_file", mock_download)
+        mock_which = Mock()
+        mock_permissions = Mock()
+        monkeypatch.setattr("eos_downloader.logics.download.shutil.which", mock_which)
+        monkeypatch.setattr(
+            "eos_downloader.logics.download.fix_eve_permissions", mock_permissions
+        )
+
+        mock_eos = Mock()
+        mock_eos.version = "4.29.3M"
+        mock_eos.filename = "vEOS-lab-4.29.3M.qcow2"
+        mock_eos.urls = {"image": "http://test.com/vEOS-lab-4.29.3M.qcow2"}
+
+        manager.provision_eve(mock_eos, noztp=True)
+
+        transformed_source = vm_directory / "vEOS-lab-4.29.3M-noztp.qcow2"
+        assert mock_download.call_args.args[2] == transformed_source.name
+        assert transformed_source.read_bytes() == source_contents
+        assert boot_disk_path.read_bytes() == source_contents
+        mock_which.assert_not_called()
+        mock_permissions.assert_called_once()
+
+    def test_provision_eve_vmdk_uses_existing_conversion(self, monkeypatch, tmp_path):
+        """VMDK input keeps the existing qemu-img conversion arguments."""
+        vm_directory = tmp_path / "veos-4.29.3M"
+        monkeypatch.setattr(
+            "eos_downloader.defaults.EVE_QEMU_FOLDER_PATH", str(tmp_path)
+        )
+        manager = SoftManager()
+        monkeypatch.setattr(manager, "download_file", Mock())
+        mock_which = Mock(return_value="/usr/bin/qemu-img")
+        mock_run = Mock()
+        mock_permissions = Mock()
+        monkeypatch.setattr("eos_downloader.logics.download.shutil.which", mock_which)
+        monkeypatch.setattr(
+            "eos_downloader.logics.download_support.subprocess.run", mock_run
+        )
+        monkeypatch.setattr(
+            "eos_downloader.logics.download.fix_eve_permissions", mock_permissions
+        )
+
+        mock_eos = Mock()
+        mock_eos.version = "4.29.3M"
+        mock_eos.filename = "vEOS-lab-4.29.3M.vmdk"
+        mock_eos.urls = {"image": "http://test.com/vEOS-lab-4.29.3M.vmdk"}
+
+        manager.provision_eve(mock_eos)
+
+        mock_which.assert_called_once_with("qemu-img")
+        mock_run.assert_called_once_with(
+            [
+                "/usr/bin/qemu-img",
+                "convert",
+                "-f",
+                "vmdk",
+                "-O",
+                "qcow2",
+                str(vm_directory / "vEOS-lab-4.29.3M.vmdk"),
+                str(vm_directory / "hda.qcow2"),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        mock_permissions.assert_called_once()
+
+    def test_provision_eve_vmdk_dry_run_reports_conversion_without_running_it(
+        self, monkeypatch, tmp_path
+    ):
+        """VMDK dry-run describes conversion without looking up or running tools."""
+        monkeypatch.setattr(
+            "eos_downloader.defaults.EVE_QEMU_FOLDER_PATH", str(tmp_path)
+        )
+        manager = SoftManager(dry_run=True)
+        monkeypatch.setattr(manager, "download_file", Mock())
+        mock_which = Mock()
+        mock_convert = Mock()
+        mock_permissions = Mock()
+        mock_info = Mock()
+        monkeypatch.setattr("eos_downloader.logics.download.shutil.which", mock_which)
+        monkeypatch.setattr(
+            "eos_downloader.logics.download.convert_vmdk_to_qcow2", mock_convert
+        )
+        monkeypatch.setattr(
+            "eos_downloader.logics.download.fix_eve_permissions", mock_permissions
+        )
+        monkeypatch.setattr("eos_downloader.logics.download.logger.info", mock_info)
+
+        mock_eos = Mock()
+        mock_eos.version = "4.29.3M"
+        mock_eos.filename = "vEOS-lab-4.29.3M.vmdk"
+        mock_eos.urls = {"image": "http://test.com/vEOS-lab-4.29.3M.vmdk"}
+
+        manager.provision_eve(mock_eos)
+
+        mock_which.assert_not_called()
+        mock_convert.assert_not_called()
+        mock_permissions.assert_not_called()
+        assert any(
+            "[DRY-RUN] Would convert VMDK" in str(call.args[0])
+            for call in mock_info.call_args_list
+        )
+
     def test_provision_eve_empty_urls_raises_error(self):
         """Test that provision_eve raises ValueError when urls is empty."""
         mock_eos = Mock()
