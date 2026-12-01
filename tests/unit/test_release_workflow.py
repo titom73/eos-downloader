@@ -2,6 +2,8 @@
 
 import importlib
 import json
+import os
+import subprocess
 from pathlib import Path
 from unittest.mock import patch
 
@@ -142,3 +144,58 @@ def test_release_tools_disable_shared_caches():
         if step.get("uses", "").startswith("astral-sh/setup-uv@")
     )
     assert setup["with"]["enable-cache"] == "false"
+
+
+@pytest.mark.parametrize(
+    ("same_revision", "retained", "success"),
+    [(False, False, False), (True, False, True), (False, True, True)],
+)
+def test_bundle_resolution_enforces_event_revision(
+    tmp_path, same_revision, retained, success
+):
+    """Run the actual gate shell for new builds and historical artifact reuse."""
+    import yaml
+
+    root = Path(__file__).resolve().parents[2]
+    workflow = yaml.safe_load((root / ".github/workflows/release.yml").read_text())
+    step = next(
+        item for item in workflow["jobs"]["gate"]["steps"] if item.get("id") == "bundle"
+    )
+    gh = tmp_path / "gh"
+    gh.write_text(
+        '#!/bin/sh\ncase "$2" in *"/artifacts?"*) echo "$RETAINED";; '
+        "*) echo 42;; esac\n",
+        encoding="utf-8",
+    )
+    git = tmp_path / "git"
+    git.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    gh.chmod(0o755)
+    git.chmod(0o755)
+    output = tmp_path / "output"
+    environment = {
+        **os.environ,
+        "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+        "ORIGINAL_RUN": "",
+        "GITHUB_EVENT_NAME": "workflow_dispatch",
+        "GITHUB_RUN_ID": "99",
+        "SOURCE_SHA": "a" * 40,
+        "GITHUB_SHA": ("a" if same_revision else "b") * 40,
+        "TAG": "v0.16.1",
+        "GITHUB_OUTPUT": str(output),
+        "RETAINED": str(int(retained)),
+    }
+    result = subprocess.run(
+        ["bash", "-e", "-o", "pipefail", "-c", step["run"]],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (result.returncode == 0) == success, result.stdout + result.stderr
+    if success:
+        values = output.read_text(encoding="utf-8")
+        assert ("reuse=true" if retained else "reuse=false") in values
+        assert ("run=42" if retained else "run=99") in values
+    else:
+        assert "Historical build unavailable" in result.stdout
+        assert not output.exists()
