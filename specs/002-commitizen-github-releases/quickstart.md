@@ -22,7 +22,7 @@ Run this guide after implementation in a staging repository or equivalent dispos
 3. In a separate fixture with a mismatched existing digest, verify the run stops and leaves the existing tag and versioned artifact intact.
 
 4. Fail the build before a tag exists. Dispatch recovery by the approved squash
-   SHA. Confirm recovery can build when the original bundle was never created.
+   SHA. Confirm recovery can build when the original bundle was never created and main still points at the approved SHA. Advance main and confirm that a fresh dispatch refuses to build the older SHA, directing the maintainer to the original run or a replacement.
 5. Dispatch recovery with an unrelated build run ID. Confirm it stops before
    release writes. Check that a matching bundle from the original release run
    can resume the pending destinations.

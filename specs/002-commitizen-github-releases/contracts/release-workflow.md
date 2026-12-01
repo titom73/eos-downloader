@@ -15,6 +15,6 @@
 
 ## Resume release
 
-- **Entry point**: Rerun the failed jobs in the original release run. If a separate recovery run is needed, dispatch the release workflow on `main` with the approved squash `source_sha`, plus `tag` and `original_run_id` when available. Before tagging, recovery can build when there is no completed bundle.
+- **Entry point**: Rerun the failed jobs in the original release run. If a separate recovery run is needed, dispatch the release workflow on `main` with the approved squash `source_sha`, plus `tag` and `original_run_id` when available. Before tagging, recovery can build when there is no completed bundle and the approved source is the dispatch event's SHA. Otherwise rerun the original release run or prepare a replacement.
 - **Validation**: Resolve the existing tag, check that the build run was produced by this repository's main release workflow, verify the approved source and its artifact manifest, compare existing outputs, and resume only missing work. If an immutable versioned output differs or its expected input cannot be recovered, halt and report the next maintainer action.
 - **Outputs**: Same tag, release and artifact bytes on success. Rechecking a release that is already complete produces no duplicate public outputs.

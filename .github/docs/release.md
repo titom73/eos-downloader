@@ -44,8 +44,9 @@ the merged PR. The release calculator applies it to that commit only.
   rerunning jobs for 30 days. Reuse the same bundle while it is available.
 - To start a separate recovery run, dispatch **Publish stable release** on
   `main` with `source_sha` set to the exact release squash SHA. If the tag exists,
-  pass the tag and the original build's `original_run_id`. For a failure before
-  the tag, this dispatch can build if no bundle was retained. Pass the original
+  pass the tag and the original build's `original_run_id`. Before the tag, this dispatch can build only while `source_sha` equals the
+  dispatch event's main SHA. If main has advanced, rerun the original release
+  run to build its original revision, or prepare a replacement. Pass the original
   run ID when one was retained. Recovery verifies the source run, tag, release,
   and artifact identity before writing.
 - Existing versioned outputs are compared by hash or OCI digest. A mismatch

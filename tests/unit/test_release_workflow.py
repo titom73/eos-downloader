@@ -112,3 +112,33 @@ def test_development_deploy_preserves_release_pages(release_modules, tmp_path):
         pages.install(
             site, rendered, "v0.16.1", "a" * 40, artifacts.tree_digest(rendered)
         )
+
+
+def test_release_build_uses_event_revision():
+    """Recovery inputs must not choose code executed in the main cache scope."""
+    import yaml
+
+    root = Path(__file__).resolve().parents[2]
+    workflow = yaml.safe_load((root / ".github/workflows/release.yml").read_text())
+    checkout = workflow["jobs"]["build"]["steps"][0]
+    assert checkout["with"]["ref"] == "${{ github.sha }}"
+    bundle_step = next(
+        step for step in workflow["jobs"]["gate"]["steps"] if step.get("id") == "bundle"
+    )
+    assert 'test "$SOURCE_SHA" = "$GITHUB_SHA"' in bundle_step["run"]
+
+
+def test_release_tools_disable_shared_caches():
+    """Building a release must not save dependency caches in the default branch."""
+    import yaml
+
+    root = Path(__file__).resolve().parents[2]
+    action = yaml.safe_load(
+        (root / ".github/actions/release-uv/action.yml").read_text()
+    )
+    setup = next(
+        step
+        for step in action["runs"]["steps"]
+        if step.get("uses", "").startswith("astral-sh/setup-uv@")
+    )
+    assert setup["with"]["enable-cache"] == "false"

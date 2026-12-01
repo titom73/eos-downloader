@@ -83,6 +83,12 @@ jobs:
             echo "::error::No unique retained bundle. Use the original run ID or prepare a higher replacement."
             exit 1
           else
+            # A dispatch can reuse historical artifacts, but a fresh build must
+            # execute the exact revision associated with this trusted event.
+            if ! test "$SOURCE_SHA" = "$GITHUB_SHA"; then
+              echo "::error::Historical build unavailable. Rerun the original release run or prepare a replacement."
+              exit 1
+            fi
             echo "run=$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
             echo "reuse=false" >> "$GITHUB_OUTPUT"
           fi
@@ -107,7 +113,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.gate.outputs.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/release-uv
@@ -120,7 +126,11 @@ jobs:
           uv run --locked --extra doc mkdocs build --strict
           tar -C site -cf bundle/site.tar .
       - uses: docker/setup-qemu-action@v4
+        with:
+          cache-image: false
       - uses: docker/setup-buildx-action@v4
+        with:
+          cache-binary: false
       - name: Build and validate both OCI variants
         run: |
           sudo apt-get update

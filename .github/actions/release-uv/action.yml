@@ -14,3 +14,4 @@ runs:
     - uses: astral-sh/setup-uv@v7
       with:
         version: ${{ steps.versions.outputs.uv }}
+        enable-cache: "false"
