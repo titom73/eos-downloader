@@ -4,7 +4,10 @@
     "title": "main",
     "aliases": [
       "development"
-    ]
+    ],
+    "properties": {
+      "source_sha": "fffaf0f5382497f8b4e9bb4906b50f92e73e71a2"
+    }
   },
   {
     "version": "v0.16.0",
