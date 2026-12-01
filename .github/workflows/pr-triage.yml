@@ -39,6 +39,8 @@ jobs:
           types: |
             feat
             fix
+            perf
+            docs
             cut
             doc
             ci
@@ -95,13 +97,15 @@ jobs:
         id: parse
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           # Extract type (feat, fix, etc.)
-          TYPE=$(echo "$PR_TITLE" | grep -oE '^(feat|fix|cut|doc|ci|bump|build|test|refactor|revert|make|chore)' || echo "")
+          TYPE=$(sed -nE 's/^([a-z]+)(\([^)]*\))?!?: .*/\1/p' <<< "$PR_TITLE")
+          if [[ "$TYPE" == docs ]]; then TYPE=doc; fi
           # Extract scope (content within parentheses)
           SCOPE=$(echo "$PR_TITLE" | grep -oE '\(([^)]+)\)' | tr -d '()' || echo "")
           # Check for breaking change marker (!)
-          if echo "$PR_TITLE" | grep -qE '!:'; then
+          if grep -qE '!:' <<< "$PR_TITLE" || grep -qE '^BREAKING[ -]CHANGE:' <<< "$PR_BODY"; then
             BREAKING="true"
           else
             BREAKING="false"
@@ -110,9 +114,11 @@ jobs:
           echo "Parsed TYPE: $TYPE"
           echo "Parsed SCOPE: $SCOPE"
           echo "Parsed BREAKING: $BREAKING"
-          echo "type=$TYPE" >> $GITHUB_OUTPUT
-          echo "scope=$SCOPE" >> $GITHUB_OUTPUT
-          echo "breaking=$BREAKING" >> $GITHUB_OUTPUT
+          {
+            echo "type=$TYPE"
+            echo "scope=$SCOPE"
+            echo "breaking=$BREAKING"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create and add kind label
         if: steps.parse.outputs.type != ''
@@ -173,18 +179,18 @@ jobs:
           SCOPE_NAME: ${{ steps.parse.outputs.scope }}
           IS_BREAKING: ${{ steps.parse.outputs.breaking }}
         run: |
-          echo "### 🏷️ PR Labeling Summary" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🏷️ PR Labeling Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$KIND_TYPE" ]; then
-            echo "- ✅ Added **kind:$KIND_TYPE** label" >> $GITHUB_STEP_SUMMARY
+            echo "- ✅ Added **kind:$KIND_TYPE** label" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "- ⚠️ No type found in PR title" >> $GITHUB_STEP_SUMMARY
+            echo "- ⚠️ No type found in PR title" >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ -n "$SCOPE_NAME" ]; then
-            echo "- ✅ Added **scope:$SCOPE_NAME** label" >> $GITHUB_STEP_SUMMARY
+            echo "- ✅ Added **scope:$SCOPE_NAME** label" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "- ℹ️ No scope found in PR title" >> $GITHUB_STEP_SUMMARY
+            echo "- ℹ️ No scope found in PR title" >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "$IS_BREAKING" = "true" ]; then
-            echo "- 🚨 Added **compat:breaking** label (breaking change detected)" >> $GITHUB_STEP_SUMMARY
+            echo "- 🚨 Added **compat:breaking** label (breaking change detected)" >> "$GITHUB_STEP_SUMMARY"
           fi

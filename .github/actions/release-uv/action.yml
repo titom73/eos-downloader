@@ -1,0 +1,17 @@
+name: Set up release tooling
+description: Install the repository's uv and Python versions
+runs:
+  using: composite
+  steps:
+    - id: versions
+      shell: bash
+      run: |
+        echo "python=$(jq -r .default_version .github/python-versions.json)" >> "$GITHUB_OUTPUT"
+        echo "uv=$(jq -r .uv_version .github/python-versions.json)" >> "$GITHUB_OUTPUT"
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ steps.versions.outputs.python }}
+    - uses: astral-sh/setup-uv@v7
+      with:
+        version: ${{ steps.versions.outputs.uv }}
+        enable-cache: "false"

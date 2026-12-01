@@ -85,7 +85,7 @@ Use this before opening a PR to catch everything in one shot.
 
 ### `/bump-release` — Version bump
 
-Bumps the project version using `bumpver` and prepares the release.
+Bumps the project version using `Commitizen` and prepares the release.
 
 ```
 /bump-release [patch|minor|major]
