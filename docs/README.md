@@ -50,12 +50,19 @@ ardl get eos --version 4.33.0F --eve-ng
 ardl get eos --version 4.35.1F --format vEOS64-lab
 ardl get eos --version 4.35.1F --format vEOS64-lab-qcow2
 
+# Provision a pre-converted QCOW2 image in EVE-NG
+ardl get eos --version 4.35.1F --format vEOS64-lab-qcow2 --eve-ng
+
 # Download all cEOS images from a containerlab topology
 ardl get eos --clab topology.clab.yml --format cEOS
 
 # Don't know the flags? Use the interactive wizard
 ardl get eos --interactive
 ```
+
+EVE-NG provisioning copies a QCOW2 image to the VM's `hda.qcow2` boot disk and
+retains the downloaded source image. VMDK images continue to use the existing
+conversion workflow.
 
 ## Agent skill
 
