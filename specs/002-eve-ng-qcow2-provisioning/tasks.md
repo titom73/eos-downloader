@@ -59,7 +59,7 @@ No shared infrastructure changes are required; the existing downloader, tests, a
 - [x] T008 [P] Update the matching EVE-NG/QCOW2 example in `docs/README.md`.
 - [x] T009 Run the targeted and repository checks listed in `specs/002-eve-ng-qcow2-provisioning/quickstart.md`.
 - [x] T010 Review the pinned change using `review-code` and save its report to `review-reports/issue-252-eve-ng-qcow2-provisioning.md`.
-- [ ] T011 Commit the change with GitButler and open a ready-for-review PR to `main`, referencing `#252` and applying `kind:fix` according to `.github/docs/PR_LABELING.md`.
+- [x] T011 Commit the change with GitButler and open a ready-for-review PR to `main`, referencing `#252` and applying `kind:fix` according to `.github/docs/PR_LABELING.md`.
 
 ## Dependencies & Execution Order
 
