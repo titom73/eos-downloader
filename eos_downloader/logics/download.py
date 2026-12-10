@@ -26,6 +26,7 @@ Example
 
 import os
 import shutil
+import tempfile
 import hashlib
 import subprocess
 from typing import Union, Literal, Dict, List, Optional
@@ -697,7 +698,18 @@ class SoftManager:
 
         if is_qcow2:
             if not self.dry_run:
-                shutil.copy2(source_path, qcow2_path)
+                temp_fd, temp_path = tempfile.mkstemp(
+                    prefix=".hda.qcow2.", suffix=".tmp", dir=file_path
+                )
+                try:
+                    os.close(temp_fd)
+                    shutil.copy2(source_path, temp_path)
+                    os.replace(temp_path, qcow2_path)
+                finally:
+                    try:
+                        os.unlink(temp_path)
+                    except FileNotFoundError:
+                        pass
             else:
                 logger.info(
                     f"[DRY-RUN] Would copy QCOW2 image: {source_path} to {qcow2_path}"

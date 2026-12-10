@@ -870,17 +870,33 @@ class TestProvisionEveEdgeCases:
             for call in mock_info.call_args_list
         )
 
-    def test_provision_eve_qcow2_copy_failure_skips_permission_repair(
+    def test_provision_eve_qcow2_copy_failure_preserves_existing_disk(
         self, monkeypatch, tmp_path
     ):
-        """A failed QCOW2 copy propagates and prevents permission repair."""
+        """A partial copy failure preserves the current boot disk."""
+        vm_directory = tmp_path / "veos-4.29.3M"
+        vm_directory.mkdir()
+        source_path = vm_directory / "vEOS-lab-4.29.3M.qcow2"
+        source_path.write_bytes(b"new source image")
+        boot_disk_path = vm_directory / "hda.qcow2"
+        previous_disk = b"previous complete disk"
+        boot_disk_path.write_bytes(previous_disk)
         monkeypatch.setattr(
             "eos_downloader.defaults.EVE_QEMU_FOLDER_PATH", str(tmp_path)
         )
         manager = SoftManager()
-        monkeypatch.setattr(manager, "download_file", Mock())
+
+        def partial_copy(source, destination):
+            Path(destination).write_bytes(b"partial new disk")
+            raise OSError("disk full")
+
+        monkeypatch.setattr(
+            manager,
+            "download_file",
+            Mock(side_effect=lambda *args, **kwargs: str(source_path)),
+        )
         mock_which = Mock()
-        mock_copy = Mock(side_effect=OSError("disk full"))
+        mock_copy = Mock(side_effect=partial_copy)
         mock_permissions = Mock()
         monkeypatch.setattr("eos_downloader.logics.download.shutil.which", mock_which)
         monkeypatch.setattr("eos_downloader.logics.download.shutil.copy2", mock_copy)
@@ -890,12 +906,14 @@ class TestProvisionEveEdgeCases:
 
         mock_eos = Mock()
         mock_eos.version = "4.29.3M"
-        mock_eos.filename = "vEOS-lab-4.29.3M.qcow2"
+        mock_eos.filename = source_path.name
         mock_eos.urls = {"image": "http://test.com/vEOS-lab-4.29.3M.qcow2"}
 
         with pytest.raises(OSError, match="disk full"):
             manager.provision_eve(mock_eos)
 
+        assert boot_disk_path.read_bytes() == previous_disk
+        assert list(vm_directory.glob(".hda.qcow2.*.tmp")) == []
         mock_copy.assert_called_once()
         mock_which.assert_not_called()
         mock_permissions.assert_not_called()
