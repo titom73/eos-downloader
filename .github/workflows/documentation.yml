@@ -104,7 +104,7 @@ jobs:
           fi
           mkdir "$RUNNER_TEMP/pages"
           rsync -aL --exclude .git "$history/" "$RUNNER_TEMP/pages/"
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/pages
           name: github-pages-${{ github.run_attempt }}
