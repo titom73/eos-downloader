@@ -108,7 +108,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/pages
           name: github-pages-${{ github.run_attempt }}
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
         id: deploy
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
