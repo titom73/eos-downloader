@@ -606,6 +606,46 @@ class SoftManager:
             logger.error(f"Error importing docker image: {e.stderr}")
             raise RuntimeError(f"Docker import failed: {e.stderr}") from e
 
+    def _install_eve_image(self, source_path: str, qcow2_path: str) -> None:
+        """Install the downloaded image as the EVE-NG boot disk."""
+        is_qcow2 = Path(source_path).suffix.lower() == ".qcow2"
+
+        if is_qcow2:
+            if self.dry_run:
+                logger.info(
+                    f"[DRY-RUN] Would copy QCOW2 image: {source_path} to {qcow2_path}"
+                )
+                return
+
+            temp_fd, temp_path = tempfile.mkstemp(
+                prefix=".hda.qcow2.", suffix=".tmp", dir=os.path.dirname(qcow2_path)
+            )
+            try:
+                os.close(temp_fd)
+                shutil.copy2(source_path, temp_path)
+                os.replace(temp_path, qcow2_path)
+            finally:
+                try:
+                    os.unlink(temp_path)
+                except FileNotFoundError:
+                    pass
+            return
+
+        if self.dry_run:
+            logger.info(
+                f"[DRY-RUN] Would convert VMDK to QCOW2 format: {source_path} to {qcow2_path}"
+            )
+            return
+
+        qemu_img_path = shutil.which("qemu-img")
+        if not qemu_img_path:
+            raise FileNotFoundError("qemu-img binary not found in PATH")
+        convert_vmdk_to_qcow2(
+            qemu_img_path=qemu_img_path,
+            vmdk_path=source_path,
+            qcow2_path=qcow2_path,
+        )
+
     # pylint: disable=too-many-branches
     def provision_eve(
         self,
@@ -694,40 +734,7 @@ class SoftManager:
             raise ValueError("EOS filename not found for EVE-NG provisioning")
         source_path = os.path.join(file_path, eos_filename)
         qcow2_path = os.path.join(file_path, "hda.qcow2")
-        is_qcow2 = Path(source_path).suffix.lower() == ".qcow2"
-
-        if is_qcow2:
-            if not self.dry_run:
-                temp_fd, temp_path = tempfile.mkstemp(
-                    prefix=".hda.qcow2.", suffix=".tmp", dir=file_path
-                )
-                try:
-                    os.close(temp_fd)
-                    shutil.copy2(source_path, temp_path)
-                    os.replace(temp_path, qcow2_path)
-                finally:
-                    try:
-                        os.unlink(temp_path)
-                    except FileNotFoundError:
-                        pass
-            else:
-                logger.info(
-                    f"[DRY-RUN] Would copy QCOW2 image: {source_path} to {qcow2_path}"
-                )
-        else:
-            if not self.dry_run:
-                qemu_img_path = shutil.which("qemu-img")
-                if not qemu_img_path:
-                    raise FileNotFoundError("qemu-img binary not found in PATH")
-                convert_vmdk_to_qcow2(
-                    qemu_img_path=qemu_img_path,
-                    vmdk_path=source_path,
-                    qcow2_path=qcow2_path,
-                )
-            else:
-                logger.info(
-                    f"[DRY-RUN] Would convert VMDK to QCOW2 format: {source_path} to {qcow2_path}"
-                )
+        self._install_eve_image(source_path, qcow2_path)
 
         logger.info("Applying unl_wrapper to fix permissions")
         if not self.dry_run:
