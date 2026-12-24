@@ -84,7 +84,7 @@ dev = [
   "yamllint",
   "flake8>=4.0.1",
   "pyflakes>=2.4.0",
-  "commitizen==4.20.1",
+  "commitizen==4.20.6",
   "coverage-badge>=1.1.0",
 ]
 
