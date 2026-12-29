@@ -159,7 +159,10 @@ eos_downloader/debug.py
 # UV package manager
 .uv/
 
-# Local agent configuration and Spec Kit tooling
-/.agents/
-/.claude/
-/.specify/
+# Agent tooling and generated agent instructions
+.claude/
+.agents/
+.specify/
+
+# Local Arista Harness project settings
+.harness.toml
