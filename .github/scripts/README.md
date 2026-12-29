@@ -214,3 +214,9 @@ When contributing scripts:
 ---
 
 **Last Updated**: 2025-10-24
+
+The release workflow stores each approved note in `CHANGELOG.md` below an
+`## vX.Y.Z` heading. A preceding `<!-- release: {...} -->` record stores the
+baseline, exact covered main SHA, candidate tag, and optional supersession.
+The entry ends at `<!-- end-release -->`. Only the Markdown inside those
+boundaries becomes the GitHub Release body.

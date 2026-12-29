@@ -32,6 +32,7 @@ These labels indicate the **scope** or module affected:
 |-------|-------------|-----------------|
 | `scope:eos_downloader` | Core package changes | `feat(eos_downloader): add new parser` |
 | `scope:eos_downloader.cli` | CLI-specific changes | `fix(eos_downloader.cli): improve output` |
+| `scope:release` | Release automation workflows | `feat(release): automate reviewed releases` |
 | `scope:skills` | Installable Agent Skills | `doc(skills): add image download recipes` |
 
 ## How It Works

@@ -6,6 +6,7 @@
 !/pyproject.toml
 !/uv.lock
 !/LICENSE
+!/README.md
 
 # Ignore unnecessary files inside allowed directories
 # This should go after the allowed directories

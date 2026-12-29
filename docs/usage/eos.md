@@ -25,12 +25,20 @@ ardl get eos --version 4.35.1F --format vEOS64-lab
 # Get 64-bit vEOS lab image (qcow2 format for KVM/QEMU)
 ardl get eos --version 4.35.1F --format vEOS64-lab-qcow2
 
+# Provision a pre-converted QCOW2 image directly in EVE-NG
+ardl get eos --version 4.35.1F --format vEOS64-lab-qcow2 --eve-ng
+
 # Force re-download even if file is cached
 ardl get eos --version 4.29.4M --force
 
 # Force re-import of Docker image even if it exists
 ardl get eos --version 4.29.4M --import-docker --force
 ```
+
+When `--eve-ng` is used with a QCOW2 image, eos-downloader copies it to the VM's
+`hda.qcow2` boot disk and keeps the downloaded source image. No image conversion
+utility is needed for this path. VMDK images continue to be converted to
+`hda.qcow2` as before.
 
 ## Interactive mode
 

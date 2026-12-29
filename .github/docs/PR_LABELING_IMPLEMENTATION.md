@@ -28,7 +28,7 @@ Added new job `label_kind_scope` that:
 - feat, fix, cut, doc, ci, bump, test, refactor, revert, make, chore
 
 #### Supported Scopes:
-- eos_downloader, eos_downloader.cli
+- eos_downloader, eos_downloader.cli, release
 
 ### 2. Documentation: `.github/docs/PR_LABELING.md`
 

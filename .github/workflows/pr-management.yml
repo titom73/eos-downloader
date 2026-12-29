@@ -10,12 +10,8 @@ on:
     branches:
       - main
   pull_request:
-    types: [assigned, opened, synchronize, reopened]
-    paths:
-      - '.github/python-versions.json'
-      - 'pyproject.toml'
-      - eos_downloader/**
-      - tests/**
+    branches: [main]
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 jobs:
@@ -33,8 +29,8 @@ jobs:
         run: |
           VERSIONS=$(cat .github/python-versions.json | jq -c '.versions')
           UV_VERSION=$(cat .github/python-versions.json | jq -r '.uv_version')
-          echo "versions=$VERSIONS" >> $GITHUB_OUTPUT
-          echo "uv-version=$UV_VERSION" >> $GITHUB_OUTPUT
+          echo "versions=$VERSIONS" >> "$GITHUB_OUTPUT"
+          echo "uv-version=$UV_VERSION" >> "$GITHUB_OUTPUT"
           echo "Loaded Python versions: $VERSIONS"
           echo "Loaded UV version: $UV_VERSION"
 
@@ -104,7 +100,7 @@ jobs:
 
       - name: Validate the syntax of python scripts
         run: |
-          uv run python -m py_compile $(git ls-files '*.py')
+          git ls-files -z '*.py' | xargs -0 uv run python -m py_compile
 
   linting:
     name: Run flake8, pylint for supported Python versions
@@ -196,11 +192,36 @@ jobs:
       - name: Run tests
         run: make ci-test
 
+  release-metadata:
+    name: Release metadata
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/release-uv
+      - env:
+          GH_REPO: ${{ github.repository }}
+        run: uv run --locked --extra dev python .github/scripts/release.py check-pr
+
+  project-ci:
+    name: Project CI
+    if: always()
+    needs: [check-sync, pytest]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SYNC: ${{ needs.check-sync.result }}
+          TEST: ${{ needs.pytest.result }}
+        run: test "$SYNC" = success && test "$TEST" = success
+
   coverage:
     name: Coverage Report
     runs-on: ubuntu-latest
     needs: [setup, pytest]
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       pull-requests: write
       contents: read
@@ -212,7 +233,7 @@ jobs:
         id: python-version
         run: |
           DEFAULT_VERSION=$(cat .github/python-versions.json | jq -r '.default_version')
-          echo "version=$DEFAULT_VERSION" >> $GITHUB_OUTPUT
+          echo "version=$DEFAULT_VERSION" >> "$GITHUB_OUTPUT"
           echo "Using Python version: $DEFAULT_VERSION"
 
       - name: Setup Python
@@ -248,11 +269,11 @@ jobs:
         run: |
           if [ -f coverage.json ]; then
             COVERAGE=$(python -c "import json; data=json.load(open('coverage.json')); print(data['totals']['percent_covered_display'] if 'totals' in data and 'percent_covered_display' in data['totals'] else '0')")
-            echo "percentage=$COVERAGE" >> $GITHUB_OUTPUT
+            echo "percentage=$COVERAGE" >> "$GITHUB_OUTPUT"
             echo "Coverage: $COVERAGE%"
           else
             echo "coverage.json not found, setting coverage to 0"
-            echo "percentage=0" >> $GITHUB_OUTPUT
+            echo "percentage=0" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Comment PR with coverage

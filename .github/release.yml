@@ -3,6 +3,7 @@ changelog:
     labels:
     - kind:test
     - kind:ci
+    - dependencies
   categories:
   - title: Breaking Changes
     labels:
@@ -13,6 +14,7 @@ changelog:
   - title: Fixed issues
     labels:
     - kind:fix
+    - kind:perf
   - title: Documentation
     labels:
     - kind:doc

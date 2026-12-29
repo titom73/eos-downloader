@@ -1,9 +1,8 @@
-ARG PYTHON_VER=3
-ARG BUILDPLATFORM=linux/amd64
+ARG PYTHON_VER=3.13
 
-FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:latest AS uv
+FROM ghcr.io/astral-sh/uv:latest AS uv
 
-FROM --platform=$BUILDPLATFORM python:${PYTHON_VER}-slim
+FROM python:${PYTHON_VER}-slim-bookworm
 
 # Copy UV from official image
 COPY --from=uv /uv /usr/local/bin/uv
@@ -34,5 +33,6 @@ COPY . /local
 RUN uv sync --frozen --no-dev --no-editable
 
 ENV PATH="/local/.venv/bin:$PATH"
+RUN ardl --help >/dev/null
 
 ENTRYPOINT [ "ardl" ]

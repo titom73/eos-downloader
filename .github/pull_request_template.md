@@ -4,6 +4,18 @@
 
 Brief description of the changes.
 
+## Release note
+
+<!-- Summarize the user-facing change in English. Leave empty for changes with no release note. -->
+
+## No release note
+
+<!-- For an internal change, explain why it needs no release note. Do not use for breaking changes. -->
+
+## Migration guidance
+
+<!-- For breaking changes, describe what users must update. Use ! in the title or a BREAKING CHANGE footer. -->
+
 ## Related Issue
 
 Fixes #(issue number) or N/A

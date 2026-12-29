@@ -6,7 +6,7 @@
 import os
 import sys
 from pathlib import Path
-from typing import cast, List, Optional, Union, Any
+from typing import List, Optional, Union, Any
 import subprocess
 
 import typer
@@ -14,7 +14,7 @@ from loguru import logger
 from rich.console import Console
 
 from eos_downloader.cli.utils import console_configuration
-from eos_downloader.models.data import RTYPE_FEATURE, RTYPES
+from eos_downloader.models.data import RTYPE_FEATURE, RTYPE_MAINTENANCE
 from eos_downloader.models.types import ProgressMode, ReleaseType
 from eos_downloader.logics.arista_xml_server import (
     AristaXmlQuerier,
@@ -108,8 +108,10 @@ def search_version(
     if branch is not None or latest:
         try:
             querier = AristaXmlQuerier(token=token)
-            rtype: ReleaseType = cast(
-                ReleaseType, release_type if release_type in RTYPES else RTYPE_FEATURE
+            rtype: ReleaseType = (
+                RTYPE_MAINTENANCE
+                if release_type == RTYPE_MAINTENANCE
+                else RTYPE_FEATURE
             )
             version_obj = querier.latest(package="eos", branch=branch, rtype=rtype)
             version = str(version_obj)
