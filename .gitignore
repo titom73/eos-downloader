@@ -163,3 +163,6 @@ eos_downloader/debug.py
 .claude/
 .agents/
 .specify/
+
+# Local Arista Harness project settings
+.harness.toml
